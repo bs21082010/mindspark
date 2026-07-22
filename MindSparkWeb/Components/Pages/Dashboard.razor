@@ -1,0 +1,212 @@
+@page "/dashboard"
+@page "/"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WebDbContext Db
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>MindSpark - Dashboard</PageTitle>
+
+<div class="animate-fade-in">
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-subtitle mb-4">Overview of your assembly planner</p>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">Assemblies</div>
+                        <div class="stat-value">@stats.TotalAssemblies</div>
+                    </div>
+                    <div class="stat-icon" style="background:var(--ms-accent-dim);color:var(--ms-accent);">&#128197;</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">Students</div>
+                        <div class="stat-value">@stats.TotalStudents</div>
+                    </div>
+                    <div class="stat-icon" style="background:rgba(34,197,94,0.15);color:var(--ms-success);">&#128101;</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">Submissions</div>
+                        <div class="stat-value">@stats.TotalSubmissions</div>
+                    </div>
+                    <div class="stat-icon" style="background:rgba(168,85,247,0.15);color:#a855f7;">&#9998;</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">Points Earned</div>
+                        <div class="stat-value">@stats.MyPoints</div>
+                    </div>
+                    <div class="stat-icon" style="background:rgba(245,158,11,0.15);color:var(--ms-warning);">&#11088;</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Recent Assemblies</span>
+                    <a href="timeline" class="btn btn-sm btn-outline-accent">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    @if (recentAssemblies.Count == 0)
+                    {
+                        <div class="empty-state py-4">
+                            <div class="empty-icon">&#128197;</div>
+                            <p>No assemblies yet. Create your first one!</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Date</th>
+                                    <th>Slots</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in recentAssemblies)
+                                {
+                                    <tr>
+                                        <td><a href="timeline" class="text-decoration-none fw-semibold">@a.Title</a></td>
+                                        <td class="text-muted">@a.AssemblyDate.ToString("MMM dd, yyyy")</td>
+                                        <td>@a.Slots.Count</td>
+                                        <td>
+                                            @if (a.IsActive)
+                                            {
+                                                <span class="status-badge status-approved">Active</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="status-badge status-autofilled">Closed</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">Quick Stats</div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--ms-border)!important">
+                        <span class="text-muted">Active Assemblies</span>
+                        <span class="fw-semibold">@stats.ActiveAssemblies</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--ms-border)!important">
+                        <span class="text-muted">Open Slots</span>
+                        <span class="fw-semibold">@stats.OpenSlots</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--ms-border)!important">
+                        <span class="text-muted">Pending Reviews</span>
+                        <span class="fw-semibold">@stats.PendingReviews</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2">
+                        <span class="text-muted">Library Items</span>
+                        <span class="fw-semibold">@stats.LibraryItems</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header fw-semibold">Badges Progress</div>
+                <div class="card-body">
+                    @foreach (var badge in stats.Badges.Take(4))
+                    {
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span style="font-size:1.2rem;">@GetBadgeIcon(badge.Name)</span>
+                            <div class="flex-grow-1">
+                                <div class="small fw-semibold">@badge.Name</div>
+                                <div class="progress" style="height:4px;background:var(--ms-border);">
+                                    <div class="progress-bar" style="width:@GetBadgeProgress(badge)%;background:var(--ms-accent);"></div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    <a href="badges" class="btn btn-sm btn-outline-accent w-100 mt-2">View All Badges</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private DashboardStats stats = new();
+    private List<Assembly> recentAssemblies = new();
+    private int userId = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+            int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out userId);
+
+        stats.TotalAssemblies = Db.Assemblies.Count();
+        stats.TotalStudents = Db.Users.Count(u => u.Role == UserRole.Student);
+        stats.TotalSubmissions = Db.ContentSubmissions.Count();
+        stats.ActiveAssemblies = Db.Assemblies.Count(a => a.IsActive);
+        stats.OpenSlots = Db.AssemblySlots.Count(s => s.Status == SlotStatus.Open);
+        stats.PendingReviews = Db.ContentSubmissions.Count(c => c.Status == ContentStatus.Pending);
+        stats.LibraryItems = Db.ContentLibrary.Count();
+        stats.MyPoints = Db.Users.Where(u => u.Id == userId).Select(u => u.Points).FirstOrDefault();
+        stats.Badges = Db.Badges.ToList();
+
+        recentAssemblies = Db.Assemblies
+            .OrderByDescending(a => a.AssemblyDate)
+            .Take(5)
+            .ToList();
+    }
+
+    private string GetBadgeIcon(string name) => name switch
+    {
+        "First Submission" => "&#11088;",
+        "10 Submissions" => "&#127942;",
+        "50 Points" => "&#129351;",
+        "100 Points" => "&#128081;",
+        "Assembly Master" => "&#128142;",
+        "Content King" => "&#128293;",
+        "Perfect Week" => "&#10024;",
+        _ => "&#127942;"
+    };
+
+    private int GetBadgeProgress(Badge b) => b.PointsRequired == 0 ? 100 :
+        Math.Min(100, (int)((double)stats.MyPoints / b.PointsRequired * 100));
+
+    private class DashboardStats
+    {
+        public int TotalAssemblies { get; set; }
+        public int TotalStudents { get; set; }
+        public int TotalSubmissions { get; set; }
+        public int ActiveAssemblies { get; set; }
+        public int OpenSlots { get; set; }
+        public int PendingReviews { get; set; }
+        public int LibraryItems { get; set; }
+        public int MyPoints { get; set; }
+        public List<Badge> Badges { get; set; } = new();
+    }
+}

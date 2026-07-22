@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MindSparkMAUI.Pages.EndTimeDialogPage"
+             Title="Set End Time"
+             BackgroundColor="#0f172a"
+             Shell.PresentationMode="Modal">
+
+    <VerticalStackLayout Padding="24" Spacing="20"
+                         VerticalOptions="Center"
+                         HorizontalOptions="Center">
+
+        <Label Text="Select End Time"
+               TextColor="#e2e8f0" FontSize="22"
+               FontAttributes="Bold"
+               HorizontalTextAlignment="Center"/>
+
+        <Frame BackgroundColor="#1e293b" CornerRadius="12"
+               Padding="16" HasShadow="False">
+            <TimePicker x:Name="EndTimePicker"
+                        Format="HH:mm"
+                        Time="15:00:00"
+                        TextColor="#e2e8f0"/>
+        </Frame>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Grid.Column="0"
+                    Text="Cancel"
+                    BackgroundColor="#334155"
+                    TextColor="#e2e8f0"
+                    CornerRadius="8"
+                    HeightRequest="44"
+                    Clicked="OnCancel"/>
+            <Button Grid.Column="1"
+                    Text="OK"
+                    BackgroundColor="#38bdf8"
+                    TextColor="#0f172a"
+                    FontAttributes="Bold"
+                    CornerRadius="8"
+                    HeightRequest="44"
+                    Clicked="OnOk"/>
+        </Grid>
+    </VerticalStackLayout>
+
+</ContentPage>

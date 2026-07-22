@@ -1,0 +1,82 @@
+@page "/library"
+@attribute [Authorize]
+@inject Services.ApiService Api
+
+<PageTitle>Library - MindSpark</PageTitle>
+
+<div class="page-header">
+    <h2>Content Library</h2>
+</div>
+
+@if (isLoading)
+{
+    <div class="loading">Loading library...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+    <button class="btn btn-secondary" @onclick="LoadData">Retry</button>
+}
+else if (groupedItems.Count == 0)
+{
+    <div class="empty-state">
+        <div class="empty-icon">📚</div>
+        <h3>Library Empty</h3>
+        <p class="text-muted">No content items available yet.</p>
+    </div>
+}
+else
+{
+    @foreach (var group in groupedItems)
+    {
+        <div class="library-group">
+            <h3>@group.Key</h3>
+            @foreach (var item in group.Value)
+            {
+                <div class="library-item">
+                    <h4>@item.Title</h4>
+                    <p>@item.Body</p>
+                    @if (!string.IsNullOrEmpty(item.Source))
+                    {
+                        <div style="font-size:0.78rem;color:#64748b;margin-top:4px;">Source: @item.Source</div>
+                    }
+                    <div style="font-size:0.75rem;color:#475569;margin-top:4px;">Used @item.TimesUsed time(s)</div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private bool isLoading = true;
+    private string error = "";
+    private List<ContentLibraryItem> items = new();
+    private Dictionary<string, List<ContentLibraryItem>> groupedItems = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        error = "";
+        try
+        {
+            items = await Api.GetLibraryAsync();
+            groupedItems = items
+                .GroupBy(i => i.Category.ToString())
+                .OrderBy(g => g.Key)
+                .ToDictionary(g => g.Key, g => g.ToList());
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

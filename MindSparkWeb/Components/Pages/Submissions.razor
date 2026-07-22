@@ -1,0 +1,150 @@
+@page "/submissions"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WebDbContext Db
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>MindSpark - Submissions</PageTitle>
+
+<div class="animate-fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="page-title">Submissions</h1>
+            <p class="page-subtitle">Content submitted by students</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(toastMessage))
+    {
+        <div class="alert @(toastIsError ? "alert-danger" : "alert-success") py-2 mb-3">@toastMessage</div>
+    }
+
+    @if (submissions.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">&#9998;</div>
+            <p>No submissions yet.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th>Author</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            @if (isTeacherOrAdmin)
+                            {
+                                <th>Actions</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sub in submissions)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@sub.Title</div>
+                                    <div class="text-muted small" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                        @sub.Body
+                                    </div>
+                                </td>
+                                <td><span class="badge bg-secondary">@sub.SlotType</span></td>
+                                <td>@sub.Author?.FullName</td>
+                                <td>
+                                    @switch (sub.Status)
+                                    {
+                                        case ContentStatus.Pending:
+                                            <span class="status-badge status-claimed">Pending</span>
+                                            break;
+                                        case ContentStatus.Approved:
+                                            <span class="status-badge status-approved">Approved</span>
+                                            break;
+                                        case ContentStatus.Rejected:
+                                            <span class="status-badge status-rejected">Rejected</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-muted small">@sub.CreatedAt.ToString("MMM dd, yyyy")</td>
+                                @if (isTeacherOrAdmin)
+                                {
+                                    <td>
+                                        @if (sub.Status == ContentStatus.Pending)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button class="btn btn-sm btn-success" @onclick="() => Approve(sub.Id)">Approve</button>
+                                                <button class="btn btn-sm btn-danger" @onclick="() => Reject(sub.Id)">Reject</button>
+                                            </div>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ContentSubmission> submissions = new();
+    private bool isTeacherOrAdmin = false;
+    private string toastMessage = "";
+    private bool toastIsError = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            var role = user.FindFirst(ClaimTypes.Role)?.Value ?? "";
+            isTeacherOrAdmin = role is "Teacher" or "Admin";
+        }
+        LoadSubmissions();
+    }
+
+    private void LoadSubmissions()
+    {
+        submissions = Db.ContentSubmissions
+            .OrderByDescending(c => c.CreatedAt)
+            .ToList();
+        foreach (var s in submissions)
+        {
+            if (s.AuthorId > 0)
+                s.Author = Db.Users.FirstOrDefault(u => u.Id == s.AuthorId)!;
+        }
+    }
+
+    private void Approve(int id)
+    {
+        var sub = Db.ContentSubmissions.Find(id);
+        if (sub != null)
+        {
+            sub.Status = ContentStatus.Approved;
+            Db.SaveChanges();
+            LoadSubmissions();
+            toastMessage = "Submission approved";
+            toastIsError = false;
+        }
+    }
+
+    private void Reject(int id)
+    {
+        var sub = Db.ContentSubmissions.Find(id);
+        if (sub != null)
+        {
+            sub.Status = ContentStatus.Rejected;
+            Db.SaveChanges();
+            LoadSubmissions();
+            toastMessage = "Submission rejected";
+            toastIsError = false;
+        }
+    }
+}

@@ -1,0 +1,176 @@
+@page "/login"
+@rendermode InteractiveServer
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>MindSpark - Login</PageTitle>
+
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="text-center mb-4">
+            <div class="login-brand">M</div>
+            <h4 class="mt-3 fw-bold">MindSpark</h4>
+            <p class="text-muted small">School Assembly Planner</p>
+        </div>
+
+        <div class="d-flex mb-4">
+            <button class="tab-btn @(activeTab == "login" ? "active" : "")" @onclick='() => activeTab = "login"'>Sign In</button>
+            <button class="tab-btn @(activeTab == "register" ? "active" : "")" @onclick='() => activeTab = "register"'>Register</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small">@message</div>
+        }
+
+        @if (activeTab == "login")
+        {
+            <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <InputText class="form-control" @bind-Value="loginModel.Username" placeholder="Enter username" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <InputText type="password" class="form-control" @bind-Value="loginModel.Password" placeholder="Enter password" />
+                </div>
+                <button type="submit" class="btn btn-accent w-100 py-2" disabled="@loading">
+                    @(loading ? "Signing in..." : "Sign In")
+                </button>
+            </EditForm>
+        }
+        else
+        {
+            <EditForm Model="registerModel" OnValidSubmit="HandleRegister">
+                <div class="mb-3">
+                    <label class="form-label">Full Name</label>
+                    <InputText class="form-control" @bind-Value="registerModel.FullName" placeholder="John Doe" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <InputText class="form-control" @bind-Value="registerModel.Username" placeholder="johndoe" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText class="form-control" @bind-Value="registerModel.Email" placeholder="john@school.edu" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <InputText type="password" class="form-control" @bind-Value="registerModel.Password" placeholder="Min 6 characters" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Role</label>
+                    <InputSelect class="form-select" @bind-Value="registerModel.Role">
+                        <option value="Student">Student</option>
+                        <option value="Teacher">Teacher</option>
+                    </InputSelect>
+                </div>
+                @if (registerModel.Role == "Teacher")
+                {
+                    <div class="mb-3">
+                        <label class="form-label">Teacher Type</label>
+                        <InputSelect class="form-select" @bind-Value="registerModel.TeacherType">
+                            <option value="">Select...</option>
+                            <option value="PGT">PGT (Post Graduate Teacher)</option>
+                            <option value="TGT">TGT (Trained Graduate Teacher)</option>
+                        </InputSelect>
+                    </div>
+                }
+                <button type="submit" class="btn btn-accent w-100 py-2" disabled="@loading">
+                    @(loading ? "Creating account..." : "Create Account")
+                </button>
+            </EditForm>
+        }
+
+        <div class="text-center mt-3">
+            <small class="text-muted">Demo: admin / admin123</small>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string activeTab = "login";
+    private string message = "";
+    private bool isError = false;
+    private bool loading = false;
+
+    private LoginModel loginModel = new();
+    private RegisterFormModel registerModel = new() { Role = "Student" };
+
+    private async Task HandleLogin()
+    {
+        loading = true;
+        message = "";
+        StateHasChanged();
+
+        var result = await JS.InvokeAsync<object>("msAuth.login", loginModel);
+        var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(
+            System.Text.Json.JsonSerializer.Serialize(result));
+
+        if (dict != null && dict.TryGetValue("success", out var success) && success.ToString() == "True")
+        {
+            Nav.NavigateTo("/", forceLoad: true);
+        }
+        else
+        {
+            var error = dict?.GetValueOrDefault("error")?.ToString() ?? "Login failed";
+            message = error;
+            isError = true;
+        }
+
+        loading = false;
+    }
+
+    private async Task HandleRegister()
+    {
+        loading = true;
+        message = "";
+        StateHasChanged();
+
+        var roleValue = registerModel.Role == "Teacher" ? 1 : 0;
+        var teacherType = registerModel.Role == "Teacher" ? registerModel.TeacherType : null;
+
+        var payload = new
+        {
+            registerModel.Username,
+            registerModel.Email,
+            registerModel.FullName,
+            registerModel.Password,
+            Role = roleValue,
+            TeacherType = string.IsNullOrEmpty(teacherType) ? (int?)null : (teacherType == "PGT" ? 0 : 1)
+        };
+
+        var result = await JS.InvokeAsync<object>("msAuth.register", payload);
+        var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(
+            System.Text.Json.JsonSerializer.Serialize(result));
+
+        if (dict != null && dict.TryGetValue("success", out var success) && success.ToString() == "True")
+        {
+            Nav.NavigateTo("/", forceLoad: true);
+        }
+        else
+        {
+            var error = dict?.GetValueOrDefault("error")?.ToString() ?? "Registration failed";
+            message = error;
+            isError = true;
+        }
+
+        loading = false;
+    }
+
+    private class LoginModel
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    private class RegisterFormModel
+    {
+        public string Username { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string FullName { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string Role { get; set; } = "Student";
+        public string? TeacherType { get; set; }
+    }
+}

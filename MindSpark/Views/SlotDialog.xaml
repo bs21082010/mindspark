@@ -1,0 +1,85 @@
+<Window x:Class="MindSpark.Views.SlotDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Slot" Width="450" Height="480" WindowStartupLocation="CenterOwner"
+        Background="#0f172a" ResizeMode="NoResize" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="Input" TargetType="TextBox">
+            <Setter Property="Background" Value="#1e293b"/><Setter Property="Foreground" Value="#e2e8f0"/>
+            <Setter Property="BorderBrush" Value="#334155"/><Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,8"/><Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style x:Key="Combo" TargetType="ComboBox">
+            <Setter Property="Background" Value="#1e293b"/><Setter Property="Foreground" Value="#e2e8f0"/>
+            <Setter Property="BorderBrush" Value="#334155"/><Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,6"/><Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style x:Key="PrimaryBtn" TargetType="Button">
+            <Setter Property="Background" Value="#38bdf8"/><Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="16,8"/>
+            <Setter Property="BorderThickness" Value="0"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center"/></Border></ControlTemplate>
+            </Setter.Value></Setter>
+        </Style>
+        <Style x:Key="CancelBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#94a3b8"/>
+            <Setter Property="BorderBrush" Value="#475569"/><Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,8"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center"/></Border></ControlTemplate>
+            </Setter.Value></Setter>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="DlgTitle" Text="Add Slot" FontSize="16" FontWeight="Bold" Foreground="#e2e8f0" Margin="0,0,0,12"/>
+
+        <TextBlock Grid.Row="1" Text="Slot Type" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+        <ComboBox Grid.Row="2" x:Name="CmbType" Style="{StaticResource Combo}" Margin="0,0,0,8" SelectionChanged="CmbType_Changed">
+            <ComboBoxItem Content="Word of the Day" Tag="WordOfDay"/>
+            <ComboBoxItem Content="Idiom" Tag="Idiom"/>
+            <ComboBoxItem Content="Thought / Quote" Tag="Thought" IsSelected="True"/>
+            <ComboBoxItem Content="Announcement" Tag="Announcement"/>
+            <ComboBoxItem Content="Prayer" Tag="Prayer"/>
+            <ComboBoxItem Content="Pledge" Tag="Pledge"/>
+            <ComboBoxItem Content="Advertisement" Tag="Advertisement"/>
+            <ComboBoxItem Content="Custom" Tag="Custom"/>
+        </ComboBox>
+
+        <TextBlock Grid.Row="3" Text="Title" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox Grid.Row="4" x:Name="TxtTitle" Style="{StaticResource Input}" Margin="0,0,0,8"/>
+
+        <TextBlock Grid.Row="5" Text="Description" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox Grid.Row="6" x:Name="TxtDesc" Style="{StaticResource Input}" TextWrapping="Wrap" AcceptsReturn="True" Height="40" Margin="0,0,0,8"/>
+
+        <Grid Grid.Row="7">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0"><TextBlock Text="Duration (min)" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtDuration" Style="{StaticResource Input}" Text="3"/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Text="Order" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtOrder" Style="{StaticResource Input}" Text="1"/></StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0"><TextBlock Text="Start Time" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtStart" Style="{StaticResource Input}" Text=""/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Text="End Time" Foreground="#94a3b8" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtEnd" Style="{StaticResource Input}" Text=""/></StackPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="9" Text="Auto-Fill Content (optional)" Foreground="#94a3b8" FontSize="12" Margin="0,8,0,4"/>
+        <TextBox Grid.Row="10" x:Name="TxtAutoFill" Style="{StaticResource Input}" AcceptsReturn="True" Height="45" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+            <Button Content="Cancel" Style="{StaticResource CancelBtn}" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button Content="Save" Style="{StaticResource PrimaryBtn}" Click="Ok_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

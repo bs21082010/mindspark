@@ -1,0 +1,517 @@
+@page "/timeline"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WebDbContext Db
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>MindSpark - Timeline</PageTitle>
+
+<div class="animate-fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="page-title">Timeline</h1>
+            <p class="page-subtitle">Manage assemblies and their slots</p>
+        </div>
+        @if (isTeacherOrAdmin)
+        {
+            <button class="btn btn-accent" @onclick="ShowNewAssembly">
+                + New Assembly
+            </button>
+        }
+    </div>
+
+    @if (!string.IsNullOrEmpty(toastMessage))
+    {
+        <div class="alert @(toastIsError ? "alert-danger" : "alert-success") py-2 mb-3">@toastMessage</div>
+    }
+
+    @if (showAssemblyForm)
+    {
+        <div class="card mb-4 animate-fade-in">
+            <div class="card-header fw-semibold d-flex justify-content-between">
+                <span>@(editingAssemblyId == null ? "New Assembly" : "Edit Assembly")</span>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="CancelAssemblyForm">Cancel</button>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Title</label>
+                        <input class="form-control" @bind="assemblyForm.Title" placeholder="e.g. Morning Assembly" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Date</label>
+                        <input type="date" class="form-control" @bind="assemblyForm.Date" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Start Time</label>
+                        <input type="time" class="form-control" @bind="assemblyForm.StartTime" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Description</label>
+                        <input class="form-control" @bind="assemblyForm.Description" placeholder="Optional" />
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-accent btn-sm" @onclick="SaveAssembly">
+                        @(editingAssemblyId == null ? "Create" : "Update")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (showSlotForm)
+    {
+        <div class="card mb-4 animate-fade-in">
+            <div class="card-header fw-semibold d-flex justify-content-between">
+                <span>@(editingSlotId == null ? "Add Slot" : "Edit Slot")</span>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="CancelSlotForm">Cancel</button>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Slot Type</label>
+                        <InputSelect class="form-select" @bind-Value="slotForm.SlotType">
+                            @foreach (var st in Enum.GetValues<SlotType>())
+                            {
+                                <option value="@st">@st</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Title</label>
+                        <input class="form-control" @bind="slotForm.Title" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Description</label>
+                        <input class="form-control" @bind="slotForm.Description" />
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label">Order</label>
+                        <input type="number" class="form-control" @bind="slotForm.Order" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Duration (min)</label>
+                        <input type="number" class="form-control" @bind="slotForm.DurationMinutes" />
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-accent btn-sm" @onclick="SaveSlot">
+                        @(editingSlotId == null ? "Add" : "Update")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (assemblies.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">&#128197;</div>
+            <p>No assemblies found. Create one to get started!</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var assembly in assemblies)
+        {
+            <div class="card mb-3 animate-fade-in">
+                <div class="card-header d-flex justify-content-between align-items-center" role="button"
+                     @onclick="() => ToggleAssembly(assembly.Id)" style="cursor:pointer;">
+                    <div>
+                        <span class="fw-semibold">@assembly.Title</span>
+                        <span class="text-muted ms-2 small">@assembly.AssemblyDate.ToString("MMM dd, yyyy") @assembly.StartTime</span>
+                        @if (assembly.IsActive)
+                        {
+                            <span class="status-badge status-approved ms-2">Active</span>
+                        }
+                        else
+                        {
+                            <span class="status-badge status-autofilled ms-2">Closed</span>
+                        }
+                    </div>
+                    <div>
+                        <span class="text-muted small me-2">@assembly.Slots.Count slots</span>
+                        <span class="text-muted">@(expandedAssemblies.Contains(assembly.Id) ? "&#9650;" : "&#9660;")</span>
+                    </div>
+                </div>
+
+                @if (expandedAssemblies.Contains(assembly.Id))
+                {
+                    <div class="card-body border-top" style="border-color:var(--ms-border)!important">
+                        @if (isTeacherOrAdmin)
+                        {
+                            <div class="d-flex gap-2 mb-3 flex-wrap">
+                                <button class="btn btn-sm btn-outline-accent" @onclick="() => ShowAddSlot(assembly.Id)">+ Add Slot</button>
+                                <button class="btn btn-sm btn-outline-accent" @onclick="() => AutoFillSlots(assembly.Id)">Auto-Fill</button>
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ShowEditAssembly(assembly)">Edit</button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAssembly(assembly.Id)">Delete</button>
+                            </div>
+                        }
+
+                        @if (assembly.Slots.Count == 0)
+                        {
+                            <p class="text-muted small">No slots yet.</p>
+                        }
+                        else
+                        {
+                            @foreach (var slot in assembly.Slots.OrderBy(s => s.Order))
+                            {
+                                <div class="slot-card">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <div class="d-flex align-items-center gap-2 mb-1">
+                                                <span class="badge bg-secondary text-white" style="font-size:0.7rem;">@slot.SlotType</span>
+                                                <span class="fw-semibold">@slot.Title</span>
+                                                <span class="status-badge @GetStatusClass(slot.Status)">@slot.Status</span>
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(slot.Description))
+                                            {
+                                                <div class="text-muted small mb-1">@slot.Description</div>
+                                            }
+                                            @if (slot.StartTime != null || slot.EndTime != null)
+                                            {
+                                                <div class="text-muted small">@slot.StartTime - @slot.EndTime</div>
+                                            }
+                                            @if (slot.ClaimedBy != null)
+                                            {
+                                                <div class="text-muted small">Claimed by: @slot.ClaimedBy.FullName</div>
+                                            }
+                                            @if (!string.IsNullOrEmpty(slot.AutoFillContent))
+                                            {
+                                                <div class="mt-1 p-2 rounded small" style="background:var(--ms-accent-dim);color:var(--ms-accent);">
+                                                    @slot.AutoFillContent
+                                                </div>
+                                            }
+                                        </div>
+                                        <div class="d-flex gap-1 ms-2 flex-shrink-0">
+                                            @if (slot.Status == SlotStatus.Open && !isTeacherOrAdmin)
+                                            {
+                                                <button class="btn btn-sm btn-outline-accent" @onclick="() => ClaimSlot(slot.Id)">Claim</button>
+                                            }
+                                            @if (slot.Status == SlotStatus.Claimed && !isTeacherOrAdmin && slot.ClaimedById == userId)
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => UnclaimSlot(slot.Id)">Unclaim</button>
+                                            }
+                                            @if (isTeacherOrAdmin)
+                                            {
+                                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ShowEditSlot(slot)">Edit</button>
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSlot(slot.Id)">X</button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<Assembly> assemblies = new();
+    private HashSet<int> expandedAssemblies = new();
+    private bool isTeacherOrAdmin = false;
+    private int userId = 0;
+
+    private bool showAssemblyForm = false;
+    private int? editingAssemblyId = null;
+    private AssemblyForm assemblyForm = new();
+
+    private bool showSlotForm = false;
+    private int? editingSlotId = null;
+    private int? currentAssemblyId = null;
+    private SlotForm slotForm = new();
+
+    private string toastMessage = "";
+    private bool toastIsError = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out userId);
+            var role = user.FindFirst(ClaimTypes.Role)?.Value ?? "";
+            isTeacherOrAdmin = role is "Teacher" or "Admin";
+        }
+        LoadAssemblies();
+    }
+
+    private void LoadAssemblies()
+    {
+        assemblies = Db.Assemblies
+            .OrderByDescending(a => a.AssemblyDate)
+            .ToList();
+        foreach (var a in assemblies)
+        {
+            a.Slots = Db.AssemblySlots
+                .Where(s => s.AssemblyId == a.Id)
+                .OrderBy(s => s.Order)
+                .ToList();
+            foreach (var s in a.Slots)
+            {
+                if (s.ClaimedById.HasValue)
+                    s.ClaimedBy = Db.Users.FirstOrDefault(u => u.Id == s.ClaimedById);
+                if (s.ContentId.HasValue)
+                    s.Content = Db.ContentSubmissions.FirstOrDefault(c => c.Id == s.ContentId);
+            }
+        }
+    }
+
+    private void ToggleAssembly(int id)
+    {
+        if (expandedAssemblies.Contains(id))
+            expandedAssemblies.Remove(id);
+        else
+            expandedAssemblies.Add(id);
+    }
+
+    private void ShowNewAssembly()
+    {
+        editingAssemblyId = null;
+        assemblyForm = new AssemblyForm { Date = DateOnly.FromDateTime(DateTime.Today), StartTime = new TimeOnly(8, 0) };
+        showAssemblyForm = true;
+        showSlotForm = false;
+    }
+
+    private void ShowEditAssembly(Assembly a)
+    {
+        editingAssemblyId = a.Id;
+        assemblyForm = new AssemblyForm
+        {
+            Title = a.Title,
+            Date = a.AssemblyDate,
+            StartTime = TimeOnly.TryParse(a.StartTime, out var st) ? st : new TimeOnly(8, 0),
+            Description = a.Description ?? ""
+        };
+        showAssemblyForm = true;
+    }
+
+    private void CancelAssemblyForm()
+    {
+        showAssemblyForm = false;
+        editingAssemblyId = null;
+    }
+
+    private void SaveAssembly()
+    {
+        if (string.IsNullOrWhiteSpace(assemblyForm.Title)) { ShowToast("Title is required", true); return; }
+
+        if (editingAssemblyId.HasValue)
+        {
+            var existing = Db.Assemblies.Find(editingAssemblyId.Value);
+            if (existing != null)
+            {
+                existing.Title = assemblyForm.Title;
+                existing.AssemblyDate = assemblyForm.Date;
+                existing.StartTime = assemblyForm.StartTime.ToString("HH:mm");
+                existing.Description = assemblyForm.Description;
+            }
+        }
+        else
+        {
+            Db.Assemblies.Add(new Assembly
+            {
+                Title = assemblyForm.Title,
+                AssemblyDate = assemblyForm.Date,
+                StartTime = assemblyForm.StartTime.ToString("HH:mm"),
+                Description = assemblyForm.Description,
+                IsActive = true
+            });
+        }
+        Db.SaveChanges();
+        showAssemblyForm = false;
+        editingAssemblyId = null;
+        LoadAssemblies();
+        ShowToast(editingAssemblyId == null ? "Assembly created" : "Assembly updated", false);
+    }
+
+    private void DeleteAssembly(int id)
+    {
+        var assembly = Db.Assemblies.Find(id);
+        if (assembly != null)
+        {
+            var slots = Db.AssemblySlots.Where(s => s.AssemblyId == id).ToList();
+            Db.AssemblySlots.RemoveRange(slots);
+            Db.Assemblies.Remove(assembly);
+            Db.SaveChanges();
+            expandedAssemblies.Remove(id);
+            LoadAssemblies();
+            ShowToast("Assembly deleted", false);
+        }
+    }
+
+    private void ShowAddSlot(int assemblyId)
+    {
+        editingSlotId = null;
+        currentAssemblyId = assemblyId;
+        var maxOrder = Db.AssemblySlots.Where(s => s.AssemblyId == assemblyId).Select(s => (int?)s.Order).Max() ?? 0;
+        slotForm = new SlotForm { Order = maxOrder + 1, DurationMinutes = 3 };
+        showSlotForm = true;
+        showAssemblyForm = false;
+    }
+
+    private void ShowEditSlot(AssemblySlot slot)
+    {
+        editingSlotId = slot.Id;
+        currentAssemblyId = slot.AssemblyId;
+        slotForm = new SlotForm
+        {
+            SlotType = slot.SlotType.ToString(),
+            Title = slot.Title,
+            Description = slot.Description ?? "",
+            Order = slot.Order,
+            DurationMinutes = slot.DurationMinutes
+        };
+        showSlotForm = true;
+    }
+
+    private void CancelSlotForm()
+    {
+        showSlotForm = false;
+        editingSlotId = null;
+        currentAssemblyId = null;
+    }
+
+    private void SaveSlot()
+    {
+        if (string.IsNullOrWhiteSpace(slotForm.Title)) { ShowToast("Title is required", true); return; }
+        if (!Enum.TryParse<SlotType>(slotForm.SlotType, out var slotType)) { ShowToast("Invalid slot type", true); return; }
+
+        if (editingSlotId.HasValue)
+        {
+            var existing = Db.AssemblySlots.Find(editingSlotId.Value);
+            if (existing != null)
+            {
+                existing.SlotType = slotType;
+                existing.Title = slotForm.Title;
+                existing.Description = slotForm.Description;
+                existing.Order = slotForm.Order;
+                existing.DurationMinutes = slotForm.DurationMinutes;
+            }
+        }
+        else if (currentAssemblyId.HasValue)
+        {
+            Db.AssemblySlots.Add(new AssemblySlot
+            {
+                AssemblyId = currentAssemblyId.Value,
+                SlotType = slotType,
+                Title = slotForm.Title,
+                Description = slotForm.Description,
+                Order = slotForm.Order,
+                DurationMinutes = slotForm.DurationMinutes,
+                Status = SlotStatus.Open
+            });
+        }
+        Db.SaveChanges();
+        showSlotForm = false;
+        editingSlotId = null;
+        currentAssemblyId = null;
+        LoadAssemblies();
+        ShowToast(editingSlotId == null ? "Slot added" : "Slot updated", false);
+    }
+
+    private void DeleteSlot(int slotId)
+    {
+        var slot = Db.AssemblySlots.Find(slotId);
+        if (slot != null)
+        {
+            Db.AssemblySlots.Remove(slot);
+            Db.SaveChanges();
+            LoadAssemblies();
+            ShowToast("Slot deleted", false);
+        }
+    }
+
+    private void ClaimSlot(int slotId)
+    {
+        var slot = Db.AssemblySlots.Find(slotId);
+        if (slot != null && slot.Status == SlotStatus.Open)
+        {
+            slot.Status = SlotStatus.Claimed;
+            slot.ClaimedById = userId;
+            Db.SaveChanges();
+            LoadAssemblies();
+            ShowToast("Slot claimed!", false);
+        }
+    }
+
+    private void UnclaimSlot(int slotId)
+    {
+        var slot = Db.AssemblySlots.Find(slotId);
+        if (slot != null && slot.ClaimedById == userId)
+        {
+            slot.Status = SlotStatus.Open;
+            slot.ClaimedById = null;
+            Db.SaveChanges();
+            LoadAssemblies();
+            ShowToast("Slot unclaimed", false);
+        }
+    }
+
+    private void AutoFillSlots(int assemblyId)
+    {
+        var slots = Db.AssemblySlots.Where(s => s.AssemblyId == assemblyId && s.Status == SlotStatus.Open).ToList();
+        foreach (var slot in slots)
+        {
+            var content = Db.ContentLibrary.FirstOrDefault(c =>
+                c.Category.ToString() == slot.SlotType.ToString() ||
+                (slot.SlotType == SlotType.WordOfDay && c.Category == LibraryCategory.Word) ||
+                (slot.SlotType == SlotType.Idiom && c.Category == LibraryCategory.Idiom) ||
+                (slot.SlotType == SlotType.Thought && c.Category == LibraryCategory.Quote));
+
+            if (content != null)
+            {
+                slot.AutoFillContent = $"{content.Title} - {content.Body}";
+                slot.Status = SlotStatus.AutoFilled;
+                content.TimesUsed++;
+            }
+            else
+            {
+                slot.AutoFillContent = $"Auto-generated content for {slot.SlotType}";
+                slot.Status = SlotStatus.AutoFilled;
+            }
+        }
+        Db.SaveChanges();
+        LoadAssemblies();
+        ShowToast($"{slots.Count} slots auto-filled", false);
+    }
+
+    private string GetStatusClass(SlotStatus status) => status switch
+    {
+        SlotStatus.Open => "status-open",
+        SlotStatus.Claimed => "status-claimed",
+        SlotStatus.Submitted => "status-submitted",
+        SlotStatus.Approved => "status-approved",
+        SlotStatus.Rejected => "status-rejected",
+        SlotStatus.AutoFilled => "status-autofilled",
+        _ => ""
+    };
+
+    private void ShowToast(string msg, bool error)
+    {
+        toastMessage = msg;
+        toastIsError = error;
+    }
+
+    private class AssemblyForm
+    {
+        public string Title { get; set; } = "";
+        public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public TimeOnly StartTime { get; set; } = new TimeOnly(8, 0);
+        public string Description { get; set; } = "";
+    }
+
+    private class SlotForm
+    {
+        public string SlotType { get; set; } = "Custom";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public int Order { get; set; } = 1;
+        public int DurationMinutes { get; set; } = 3;
+    }
+}

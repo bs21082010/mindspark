@@ -1,0 +1,55 @@
+﻿@inherits LayoutComponentBase
+@using System.Security.Claims
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu UserName="@userName" UserRole="@userRole" IsTeacherOrAdmin="@isTeacherOrAdmin" />
+    </div>
+    <main>
+        <div class="top-bar px-4 d-flex align-items-center justify-content-between">
+            <div></div>
+            <div class="d-flex align-items-center gap-3">
+                @if (isAuthenticated)
+                {
+                    <span class="text-muted small">@userName</span>
+                    <span class="status-badge status-claimed">@userRole</span>
+                }
+            </div>
+        </div>
+        <article class="content px-4 py-3">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">X</span>
+</div>
+
+@code {
+    private string userName = "";
+    private string userRole = "";
+    private bool isTeacherOrAdmin = false;
+    private bool isAuthenticated = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authState = await AuthState.GetAuthenticationStateAsync();
+            var user = authState.User;
+            if (user.Identity?.IsAuthenticated == true)
+            {
+                isAuthenticated = true;
+                userName = user.FindFirst(ClaimTypes.GivenName)?.Value ?? user.Identity.Name ?? "";
+                userRole = user.FindFirst(ClaimTypes.Role)?.Value ?? "";
+                isTeacherOrAdmin = userRole is "Teacher" or "Admin";
+            }
+        }
+        catch { }
+    }
+}

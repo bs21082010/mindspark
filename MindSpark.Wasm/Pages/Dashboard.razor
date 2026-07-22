@@ -1,0 +1,120 @@
+@page "/"
+@attribute [Authorize]
+@inject Services.ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Dashboard - MindSpark</PageTitle>
+
+<h2 style="margin-bottom:20px;">Dashboard</h2>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value">@assembliesCount</div>
+        <div class="stat-label">Total Assemblies</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">@userPoints</div>
+        <div class="stat-label">Your Points</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">@userRole</div>
+        <div class="stat-label">Your Role</div>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="loading">Loading dashboard...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+}
+else
+{
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div>
+            <h3 style="margin-bottom:12px;font-size:1rem;">Recent Assemblies</h3>
+            @if (assemblies.Count == 0)
+            {
+                <div class="empty-state" style="padding:24px;">
+                    <p class="text-muted">No assemblies yet.</p>
+                    <a href="timeline" class="btn btn-primary btn-sm" style="margin-top:8px;display:inline-block;">Create One</a>
+                </div>
+            }
+            else
+            {
+                @foreach (var a in assemblies.Take(5))
+                {
+                    <div class="card" style="margin-bottom:8px;cursor:pointer;" @onclick="GoToTimeline">
+                        <div class="card-title">@a.Title</div>
+                        <div class="card-subtitle">@a.AssemblyDate.ToString("ddd, MMM d yyyy") · @a.StartTime</div>
+                    </div>
+                }
+            }
+        </div>
+        <div>
+            <h3 style="margin-bottom:12px;font-size:1rem;">Recent Submissions</h3>
+            @if (submissions.Count == 0)
+            {
+                <div class="empty-state" style="padding:24px;">
+                    <p class="text-muted">No submissions yet.</p>
+                    <a href="submissions" class="btn btn-primary btn-sm" style="margin-top:8px;display:inline-block;">Submit Content</a>
+                </div>
+            }
+            else
+            {
+                @foreach (var s in submissions.Take(5))
+                {
+                    <div class="card" style="margin-bottom:8px;">
+                        <div class="card-title">@s.Title</div>
+                        <div class="card-subtitle">
+                            @s.Author?.Username ?? "Unknown" ·
+                            <span class="badge badge-@(s.Status == ContentStatus.Approved ? "success" : s.Status == ContentStatus.Rejected ? "danger" : "warning")">@s.Status</span>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+    private string error = "";
+    private int assembliesCount;
+    private int userPoints;
+    private string userRole = "";
+    private List<Assembly> assemblies = new();
+    private List<ContentSubmission> submissions = new();
+
+    private void GoToTimeline() => Navigation.NavigateTo("timeline");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var userTask = Api.GetCurrentUserAsync();
+            var assembliesTask = Api.GetAssembliesAsync();
+            var submissionsTask = Api.GetSubmissionsAsync();
+
+            await Task.WhenAll(userTask, assembliesTask, submissionsTask);
+
+            var user = userTask.Result;
+            userRole = user.Role.ToString();
+            userPoints = user.Points;
+
+            assemblies = assembliesTask.Result;
+            assembliesCount = assemblies.Count;
+            submissions = submissionsTask.Result;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

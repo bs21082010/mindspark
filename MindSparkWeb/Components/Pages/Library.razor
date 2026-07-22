@@ -1,0 +1,75 @@
+@page "/library"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WebDbContext Db
+
+<PageTitle>MindSpark - Content Library</PageTitle>
+
+<div class="animate-fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="page-title">Content Library</h1>
+            <p class="page-subtitle">Words, idioms, quotes, and thoughts</p>
+        </div>
+    </div>
+
+    @if (groupedItems.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">&#9733;</div>
+            <p>Library is empty.</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var group in groupedItems)
+        {
+            <div class="category-section">
+                <div class="category-header">
+                    @GetCategoryIcon(group.Key) @group.Key
+                    <span class="text-muted ms-2" style="font-size:0.85rem;">(@group.Count() items)</span>
+                </div>
+                <div class="row g-3">
+                    @foreach (var item in group)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title fw-semibold mb-2">@item.Title</h6>
+                                    <p class="card-text small text-muted mb-2">@item.Body</p>
+                                    @if (!string.IsNullOrEmpty(item.Source))
+                                    {
+                                        <small class="text-muted">- @item.Source</small>
+                                    }
+                                </div>
+                                <div class="card-footer border-0 bg-transparent d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">Used @item.TimesUsed times</small>
+                                    <span class="badge" style="background:var(--ms-accent-dim);color:var(--ms-accent);">@item.Category</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<IGrouping<LibraryCategory, ContentLibraryItem>> groupedItems = new();
+
+    protected override void OnInitialized()
+    {
+        var items = Db.ContentLibrary.OrderBy(i => i.Category).ThenBy(i => i.Title).ToList();
+        groupedItems = items.GroupBy(i => i.Category).ToList();
+    }
+
+    private string GetCategoryIcon(LibraryCategory cat) => cat switch
+    {
+        LibraryCategory.Word => "&#128214;",
+        LibraryCategory.Idiom => "&#128172;",
+        LibraryCategory.Quote => "&#10077;",
+        LibraryCategory.Thought => "&#129504;",
+        _ => "&#128196;"
+    };
+}

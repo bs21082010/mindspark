@@ -1,0 +1,100 @@
+﻿@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+
+<div class="brand px-3 py-3">
+    <div class="d-flex align-items-center gap-2">
+        <div class="brand-icon">M</div>
+        <div>
+            <div class="brand-title">MindSpark</div>
+            <div class="brand-subtitle">Assembly Planner</div>
+        </div>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column px-2">
+        <div class="nav-item">
+            <NavLink class="nav-link" href="dashboard" Match="NavLinkMatch.All">
+                <span class="nav-icon">&#9632;</span> Dashboard
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="timeline">
+                <span class="nav-icon">&#9200;</span> Timeline
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="submissions">
+                <span class="nav-icon">&#9998;</span> Submissions
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="library">
+                <span class="nav-icon">&#9733;</span> Library
+            </NavLink>
+        </div>
+        <div class="nav-item">
+            <NavLink class="nav-link" href="badges">
+                <span class="nav-icon">&#127942;</span> Badges
+            </NavLink>
+        </div>
+    </nav>
+
+    <div class="sidebar-bottom px-3 py-3 mt-auto">
+        <div class="user-panel">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <div class="user-avatar">@(userName.Length > 0 ? userName[0].ToString().ToUpper() : "?")</div>
+                <div class="user-info">
+                    <div class="user-name">@(string.IsNullOrEmpty(userName) ? "Guest" : userName)</div>
+                    <div class="user-role">@(string.IsNullOrEmpty(userRole) ? "" : userRole)</div>
+                </div>
+            </div>
+            @if (isAuthenticated)
+            {
+                <button class="btn btn-sm btn-outline-danger w-100" @onclick="HandleLogout">
+                    Sign Out
+                </button>
+            }
+            else
+            {
+                <a href="/login" class="btn btn-sm btn-outline-accent w-100">Sign In</a>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string UserName { get; set; } = "";
+    [Parameter] public string UserRole { get; set; } = "";
+    [Parameter] public bool IsTeacherOrAdmin { get; set; }
+
+    private string userName = "";
+    private string userRole = "";
+    private bool isAuthenticated = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authState = await AuthState.GetAuthenticationStateAsync();
+            var user = authState.User;
+            isAuthenticated = user.Identity?.IsAuthenticated == true;
+            if (isAuthenticated)
+            {
+                userName = user.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? "";
+                userRole = user.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+            }
+        }
+        catch { }
+    }
+
+    private async Task HandleLogout()
+    {
+        await JS.InvokeVoidAsync("msAuth.logout");
+        Nav.NavigateTo("/login", forceLoad: true);
+    }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+}

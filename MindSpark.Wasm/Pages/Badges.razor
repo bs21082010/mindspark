@@ -1,0 +1,87 @@
+@page "/badges"
+@attribute [Authorize]
+@inject Services.ApiService Api
+
+<PageTitle>Badges - MindSpark</PageTitle>
+
+<div class="page-header">
+    <h2>Badges</h2>
+</div>
+
+@if (isLoading)
+{
+    <div class="loading">Loading badges...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+    <button class="btn btn-secondary" @onclick="LoadData">Retry</button>
+}
+else if (badges.Count == 0)
+{
+    <div class="empty-state">
+        <div class="empty-icon">🏆</div>
+        <h3>No Badges</h3>
+        <p class="text-muted">No badges have been created yet.</p>
+    </div>
+}
+else
+{
+    <div class="badges-grid">
+        @foreach (var badge in badges)
+        {
+            <div class="badge-card">
+                <div class="badge-icon">@GetBadgeIcon(badge.Icon)</div>
+                <div class="badge-name">@badge.Name</div>
+                <div class="badge-desc">@badge.Description</div>
+                @if (badge.PointsRequired > 0)
+                {
+                    <div style="margin-top:8px;">
+                        <span class="badge badge-accent">@badge.PointsRequired pts required</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+    private string error = "";
+    private List<Badge> badges = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        error = "";
+        try
+        {
+            badges = await Api.GetBadgesAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetBadgeIcon(string icon)
+    {
+        if (string.IsNullOrWhiteSpace(icon)) return "🏅";
+        var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["star"] = "⭐", ["trophy"] = "🏆", ["medal"] = "🥇", ["fire"] = "🔥",
+            ["crown"] = "👑", ["lightning"] = "⚡", ["heart"] = "❤️", ["book"] = "📖",
+            ["speech"] = "💬", ["music"] = "🎵", ["brain"] = "🧠", ["target"] = "🎯"
+        };
+        return icons.TryGetValue(icon, out var emoji) ? emoji : icon;
+    }
+}

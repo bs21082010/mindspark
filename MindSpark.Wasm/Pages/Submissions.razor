@@ -1,0 +1,236 @@
+@page "/submissions"
+@attribute [Authorize]
+@inject Services.ApiService Api
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Submissions - MindSpark</PageTitle>
+
+<div class="page-header">
+    <h2>Content Submissions</h2>
+    <button class="btn btn-primary" @onclick="OpenCreate">+ New Submission</button>
+</div>
+
+@if (isLoading)
+{
+    <div class="loading">Loading submissions...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+    <button class="btn btn-secondary" @onclick="LoadData">Retry</button>
+}
+else if (submissions.Count == 0)
+{
+    <div class="empty-state">
+        <div class="empty-icon">📝</div>
+        <h3>No Submissions</h3>
+        <p class="text-muted">Submit content for review.</p>
+        <button class="btn btn-primary" @onclick="OpenCreate" style="margin-top:12px;">+ New Submission</button>
+    </div>
+}
+else
+{
+    @foreach (var s in submissions.OrderByDescending(s => s.CreatedAt))
+    {
+        <div class="submission-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <h4>@s.Title</h4>
+                @switch (s.Status)
+                {
+                    case ContentStatus.Pending:
+                        <span class="badge badge-warning">Pending</span>
+                        break;
+                    case ContentStatus.Approved:
+                        <span class="badge badge-success">Approved</span>
+                        break;
+                    case ContentStatus.Rejected:
+                        <span class="badge badge-danger">Rejected</span>
+                        break;
+                }
+            </div>
+            @if (!string.IsNullOrEmpty(s.Category))
+            {
+                <div class="slot-type-badge slot-type-@s.SlotType" style="margin-top:6px;">@s.SlotType</div>
+            }
+            <div class="submission-body">@s.Body</div>
+            <div class="submission-meta">
+                <span>By @(s.Author?.Username ?? "Unknown")</span>
+                <span>@s.CreatedAt.ToString("MMM d, yyyy h:mm tt")</span>
+            </div>
+            @if (IsTeacher && s.Status == ContentStatus.Pending)
+            {
+                <div style="display:flex;gap:8px;margin-top:8px;">
+                    <button class="btn btn-sm btn-success" @onclick="() => ReviewSubmission(s.Id, ContentStatus.Approved)">Approve</button>
+                    <button class="btn btn-sm btn-danger" @onclick="() => ReviewSubmission(s.Id, ContentStatus.Rejected)">Reject</button>
+                </div>
+            }
+        </div>
+    }
+}
+
+@* Create Submission Modal *@
+@if (showCreateModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>New Submission</h3>
+                <button class="modal-close" @onclick="CloseModal">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Title</label>
+                <input class="form-input" type="text" @bind="newTitle" placeholder="Submission title" />
+            </div>
+            <div class="form-group">
+                <label>Slot Type</label>
+                <select class="form-select" @bind="newSlotType">
+                    <option value="WordOfDay">Word of the Day</option>
+                    <option value="Idiom">Idiom</option>
+                    <option value="Thought">Thought</option>
+                    <option value="Announcement">Announcement</option>
+                    <option value="Prayer">Prayer</option>
+                    <option value="Pledge">Pledge</option>
+                    <option value="Advertisement">Advertisement</option>
+                    <option value="Custom">Custom</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <input class="form-input" type="text" @bind="newCategory" placeholder="e.g. Word, Idiom, Quote" />
+            </div>
+            <div class="form-group">
+                <label>Content</label>
+                <textarea class="form-textarea" @bind="newBody" placeholder="Write your content here..." style="min-height:120px;"></textarea>
+            </div>
+            @if (IsTeacher)
+            {
+                <div style="margin-top:4px;">
+                    <button type="button" class="btn btn-sm @(bypassReview ? "btn-success" : "btn-ghost")" @onclick="ToggleBypass" style="font-size:0.82rem;">
+                        @(bypassReview ? "✓ Bypass Review ON" : "Bypass Review OFF")
+                    </button>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(modalError))
+            {
+                <div class="alert alert-error">@modalError</div>
+            }
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                <button class="btn btn-primary" @onclick="CreateSubmission" disabled="@isSubmitting">
+                    @(isSubmitting ? "Submitting..." : "Submit")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+    private string error = "";
+    private bool isSubmitting;
+    private string modalError = "";
+    private List<ContentSubmission> submissions = new();
+    private bool IsTeacher;
+
+    private bool showCreateModal;
+    private string newTitle = "";
+    private string newSlotType = "WordOfDay";
+    private string newCategory = "";
+    private string newBody = "";
+    private bool bypassReview;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        IsTeacher = auth.User.IsInRole("Teacher") || auth.User.FindFirst("role")?.Value == "Teacher";
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        error = "";
+        try
+        {
+            submissions = await Api.GetSubmissionsAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OpenCreate()
+    {
+        newTitle = "";
+        newSlotType = "WordOfDay";
+        newCategory = "";
+        newBody = "";
+        bypassReview = false;
+        modalError = "";
+        showCreateModal = true;
+    }
+
+    private void ToggleBypass()
+    {
+        bypassReview = !bypassReview;
+    }
+
+    private async Task CreateSubmission()
+    {
+        if (string.IsNullOrWhiteSpace(newTitle) || string.IsNullOrWhiteSpace(newBody))
+        {
+            modalError = "Title and content are required.";
+            return;
+        }
+        isSubmitting = true;
+        modalError = "";
+        try
+        {
+            var submission = new ContentSubmission
+            {
+                Title = newTitle,
+                Body = newBody,
+                Category = string.IsNullOrWhiteSpace(newCategory) ? null : newCategory,
+                SlotType = Enum.Parse<SlotType>(newSlotType),
+                Status = ContentStatus.Pending
+            };
+            var created = await Api.CreateSubmissionAsync(submission);
+            if (bypassReview && IsTeacher)
+                await Api.ReviewSubmissionAsync(created.Id, "Approved");
+            showCreateModal = false;
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            modalError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task ReviewSubmission(int id, ContentStatus status)
+    {
+        try
+        {
+            await Api.ReviewSubmissionAsync(id, status == ContentStatus.Approved ? "Approved" : "Rejected");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void CloseModal()
+    {
+        showCreateModal = false;
+        modalError = "";
+    }
+}

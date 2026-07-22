@@ -1,0 +1,169 @@
+@using System.Text.Json
+@page "/dictionary"
+@attribute [Authorize]
+@inject Services.ApiService Api
+
+<PageTitle>Dictionary - MindSpark</PageTitle>
+
+<div class="page-header">
+    <h2>Dictionary</h2>
+</div>
+
+<div class="dict-search-box">
+    <input class="form-input" type="text" @bind="searchWord"
+           placeholder="Search for a word..." @onkeydown="HandleKeyDown" />
+    <button class="btn btn-primary" @onclick="SearchWord" disabled="@isLoading">
+        @(isLoading ? "Searching..." : "Search")
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+}
+
+@if (result != null)
+{
+    <div class="dict-result">
+        <div class="dict-header">
+            <h3>@result.Word</h3>
+            @if (!string.IsNullOrEmpty(result.Phonetic))
+            {
+                <span class="dict-phonetic">@result.Phonetic</span>
+            }
+        </div>
+
+        @foreach (var meaning in result.Meanings)
+        {
+            <div class="dict-meaning-group">
+                <div class="dict-pos">@meaning.PartOfSpeech</div>
+                @foreach (var def in meaning.Definitions)
+                {
+                    <div class="dict-definition">
+                        <div class="dict-def-text">@def.DefinitionText</div>
+                        @if (!string.IsNullOrEmpty(def.Example))
+                        {
+                            <div class="dict-example">"@def.Example"</div>
+                        }
+                        @if (def.Synonyms.Count > 0)
+                        {
+                            <div class="dict-synonyms">
+                                <span class="dict-label">Synonyms:</span>
+                                @string.Join(", ", def.Synonyms)
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private string searchWord = "";
+    private bool isLoading;
+    private string error = "";
+    private DictionaryResult? result;
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SearchWord();
+    }
+
+    private async Task SearchWord()
+    {
+        if (string.IsNullOrWhiteSpace(searchWord))
+        {
+            error = "Please enter a word.";
+            return;
+        }
+
+        isLoading = true;
+        error = "";
+        result = null;
+
+        try
+        {
+            var json = await Api.LookupWordAsync(searchWord.Trim());
+            var entries = JsonSerializer.Deserialize<List<DictionaryEntry>>(json, JsonDefaults.Options);
+            if (entries == null || entries.Count == 0)
+            {
+                error = "Word not found.";
+                return;
+            }
+
+            var entry = entries[0];
+            result = new DictionaryResult
+            {
+                Word = entry.Word,
+                Phonetic = entry.Phonetic ?? entry.Phonetics?.FirstOrDefault()?.Text,
+                Meanings = entry.Meanings?.Select(m => new MeaningGroup
+                {
+                    PartOfSpeech = m.PartOfSpeech,
+                    Definitions = m.Definitions?.Select(d => new DefGroup
+                    {
+                        DefinitionText = d.Definition,
+                        Example = d.Example,
+                        Synonyms = d.Synonyms ?? new()
+                    }).ToList() ?? new()
+                }).ToList() ?? new()
+            };
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    public class DictionaryResult
+    {
+        public string Word { get; set; } = "";
+        public string? Phonetic { get; set; }
+        public List<MeaningGroup> Meanings { get; set; } = new();
+    }
+
+    public class MeaningGroup
+    {
+        public string PartOfSpeech { get; set; } = "";
+        public List<DefGroup> Definitions { get; set; } = new();
+    }
+
+    public class DefGroup
+    {
+        public string DefinitionText { get; set; } = "";
+        public string? Example { get; set; }
+        public List<string> Synonyms { get; set; } = new();
+    }
+
+    public class DictionaryEntry
+    {
+        public string Word { get; set; } = "";
+        public string? Phonetic { get; set; }
+        public List<PhoneticInfo>? Phonetics { get; set; }
+        public List<MeaningInfo>? Meanings { get; set; }
+    }
+
+    public class PhoneticInfo
+    {
+        public string? Text { get; set; }
+        public string? Audio { get; set; }
+    }
+
+    public class MeaningInfo
+    {
+        public string PartOfSpeech { get; set; } = "";
+        public List<DefinitionInfo>? Definitions { get; set; }
+    }
+
+    public class DefinitionInfo
+    {
+        public string Definition { get; set; } = "";
+        public string? Example { get; set; }
+        public List<string>? Synonyms { get; set; }
+    }
+}

@@ -1,0 +1,106 @@
+@page "/badges"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WebDbContext Db
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>MindSpark - Badges</PageTitle>
+
+<div class="animate-fade-in">
+    <div class="mb-4">
+        <h1 class="page-title">Badges</h1>
+        <p class="page-subtitle">Earn badges by participating in assemblies</p>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+            <div class="stat-card text-center">
+                <div class="stat-value" style="color:var(--ms-accent);">@earnedCount</div>
+                <div class="stat-label">Earned</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="stat-card text-center">
+                <div class="stat-value">@totalBadges</div>
+                <div class="stat-label">Total</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="stat-card text-center">
+                <div class="stat-value" style="color:var(--ms-success);">@userPoints</div>
+                <div class="stat-label">My Points</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="stat-card text-center">
+                <div class="stat-value" style="color:var(--ms-warning);">@completionPercent%</div>
+                <div class="stat-label">Complete</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        @foreach (var badge in allBadges)
+        {
+            var isEarned = earnedBadgeIds.Contains(badge.Id);
+            <div class="col-md-4 col-lg-3">
+                <div class="badge-card @(isEarned ? "earned" : "")">
+                    <span class="badge-icon">@GetBadgeIcon(badge.Icon)</span>
+                    <h6 class="fw-semibold mb-1">@badge.Name</h6>
+                    <p class="text-muted small mb-2">@badge.Description</p>
+                    <div class="small">
+                        @if (isEarned)
+                        {
+                            <span class="status-badge status-approved">Earned</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">@badge.PointsRequired pts required</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Badge> allBadges = new();
+    private HashSet<int> earnedBadgeIds = new();
+    private int earnedCount = 0;
+    private int totalBadges = 0;
+    private int userPoints = 0;
+    private int completionPercent = 0;
+    private int userId = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+            int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out userId);
+
+        allBadges = Db.Badges.OrderBy(b => b.PointsRequired).ToList();
+        totalBadges = allBadges.Count;
+
+        userPoints = Db.Users.Where(u => u.Id == userId).Select(u => u.Points).FirstOrDefault();
+
+        var earned = Db.UserBadges.Where(ub => ub.UserId == userId).ToList();
+        earnedBadgeIds = earned.Select(ub => ub.BadgeId).ToHashSet();
+        earnedCount = earnedBadgeIds.Count;
+
+        completionPercent = totalBadges > 0 ? (int)((double)earnedCount / totalBadges * 100) : 0;
+    }
+
+    private string GetBadgeIcon(string icon) => icon switch
+    {
+        "star" => "&#11088;",
+        "trophy" => "&#127942;",
+        "medal" => "&#129351;",
+        "crown" => "&#128081;",
+        "gem" => "&#128142;",
+        "fire" => "&#128293;",
+        "sparkles" => "&#10024;",
+        _ => "&#127942;"
+    };
+}

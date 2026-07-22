@@ -1,0 +1,117 @@
+<Window x:Class="MindSpark.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MindSpark" Width="420" Height="520" WindowStartupLocation="CenterScreen"
+        Background="#0f172a" ResizeMode="NoResize">
+    <Window.Resources>
+        <Style x:Key="InputStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#1e293b"/>
+            <Setter Property="Foreground" Value="#e2e8f0"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="CaretBrush" Value="#38bdf8"/>
+        </Style>
+        <Style x:Key="PassStyle" TargetType="PasswordBox">
+            <Setter Property="Background" Value="#1e293b"/>
+            <Setter Property="Foreground" Value="#e2e8f0"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style x:Key="BtnPrimary" TargetType="Button">
+            <Setter Property="Background" Value="#38bdf8"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="0,10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LinkBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#38bdf8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="ComboStyle" TargetType="ComboBox">
+            <Setter Property="Background" Value="#1e293b"/>
+            <Setter Property="Foreground" Value="#e2e8f0"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="30,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Title -->
+        <TextBlock Grid.Row="0" Text="MindSpark" FontSize="28" FontWeight="Bold" Foreground="#38bdf8" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Text="School Assembly Planner" FontSize="12" Foreground="#64748b" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+
+        <!-- Tabs -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,16">
+            <Button Content="Sign In" x:Name="BtnSignIn" Style="{StaticResource LinkBtn}" FontWeight="SemiBold" Click="BtnSignIn_Click"/>
+            <TextBlock Text="|" Foreground="#475569" Margin="8,0"/>
+            <Button Content="Register" x:Name="BtnRegister" Style="{StaticResource LinkBtn}" Click="BtnRegister_Click"/>
+        </StackPanel>
+
+        <!-- Name (register) -->
+        <TextBox Grid.Row="3" x:Name="TxtFullName" Style="{StaticResource InputStyle}" Margin="0,0,0,8"
+                 Visibility="Collapsed" Tag="Full Name"/>
+
+        <!-- Username -->
+        <TextBox Grid.Row="3" x:Name="TxtUsername" Style="{StaticResource InputStyle}" Margin="0,0,0,8"/>
+
+        <!-- Email (register) -->
+        <TextBox Grid.Row="4" x:Name="TxtEmail" Style="{StaticResource InputStyle}" Margin="0,0,0,8"
+                 Visibility="Collapsed"/>
+
+        <!-- Password -->
+        <PasswordBox Grid.Row="5" x:Name="TxtPassword" Style="{StaticResource PassStyle}" Margin="0,0,0,8"/>
+
+        <!-- Role (register) -->
+        <ComboBox Grid.Row="6" x:Name="CmbRole" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
+                  Visibility="Collapsed" SelectionChanged="CmbRole_Changed">
+            <ComboBoxItem Content="Student" IsSelected="True"/>
+            <ComboBoxItem Content="Teacher"/>
+        </ComboBox>
+
+        <!-- Teacher type (register) -->
+        <ComboBox Grid.Row="7" x:Name="CmbTeacherType" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
+                  Visibility="Collapsed">
+            <ComboBoxItem Content="PGT" IsSelected="True"/>
+            <ComboBoxItem Content="TGT"/>
+        </ComboBox>
+
+        <!-- Error -->
+        <TextBlock Grid.Row="8" x:Name="TxtError" Foreground="#ef4444" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+
+        <!-- Submit -->
+        <Button Grid.Row="9" x:Name="BtnSubmit" Content="Sign In" Style="{StaticResource BtnPrimary}" Click="BtnSubmit_Click" VerticalAlignment="Top"/>
+    </Grid>
+</Window>

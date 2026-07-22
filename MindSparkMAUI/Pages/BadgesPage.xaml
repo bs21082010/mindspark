@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MindSparkMAUI.Pages.BadgesPage"
+             Title="Badges"
+             BackgroundColor="#0f172a">
+
+    <RefreshView x:Name="RefreshView" Refreshing="OnRefresh">
+        <CollectionView x:Name="BadgesCollection" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="No badges available."
+                       TextColor="#64748b" FontSize="15"
+                       HorizontalTextAlignment="Center"
+                       Margin="0,40,0,0"/>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout Orientation="Vertical" Span="2"/>
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Frame BackgroundColor="#1e293b" CornerRadius="12" Padding="16"
+                           Margin="6" HasShadow="False">
+                        <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                            <Label Text="{Binding Icon}"
+                                   FontSize="30"
+                                   HorizontalTextAlignment="Center"
+                                   TextColor="#38bdf8"/>
+                            <Label Text="{Binding Name}"
+                                   TextColor="#e2e8f0" FontSize="13"
+                                   FontAttributes="Bold"
+                                   HorizontalTextAlignment="Center"/>
+                            <Label Text="{Binding Description}"
+                                   TextColor="#94a3b8" FontSize="11"
+                                   HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                    </Frame>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </RefreshView>
+
+</ContentPage>

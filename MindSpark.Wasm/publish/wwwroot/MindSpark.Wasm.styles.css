@@ -1,0 +1,124 @@
+/* /Layout/MainLayout.razor.rz.scp.css */
+.page[b-pql282qb4f] {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar[b-pql282qb4f] {
+    background: #0c1425;
+    width: 220px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100;
+}
+
+.sidebar-brand[b-pql282qb4f] {
+    padding: 20px 16px;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #38bdf8;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sidebar-brand span[b-pql282qb4f] {
+    font-size: 1.6rem;
+}
+
+.sidebar-nav[b-pql282qb4f] {
+    flex: 1;
+    padding: 12px 0;
+}
+
+.sidebar-nav[b-pql282qb4f]  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    color: #94a3b8;
+    transition: all 0.2s;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.sidebar-nav[b-pql282qb4f]  .nav-item:hover {
+    background: #1e293b;
+    color: #e2e8f0;
+}
+
+.sidebar-nav[b-pql282qb4f]  .nav-item.active {
+    background: #1e293b;
+    color: #38bdf8;
+    border-right: 3px solid #38bdf8;
+}
+
+.nav-icon[b-pql282qb4f] {
+    width: 20px;
+    text-align: center;
+}
+
+.sidebar-user[b-pql282qb4f] {
+    padding: 16px;
+    border-top: 1px solid #1e293b;
+}
+
+.user-info[b-pql282qb4f] {
+    margin-bottom: 8px;
+}
+
+.user-name[b-pql282qb4f] {
+    font-size: 0.85rem;
+    color: #e2e8f0;
+}
+
+.user-role[b-pql282qb4f] {
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+.logout-btn[b-pql282qb4f] {
+    width: 100%;
+    padding: 6px 12px;
+    background: transparent;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+}
+
+.logout-btn:hover[b-pql282qb4f] {
+    border-color: #ef4444;
+    color: #ef4444;
+}
+
+main[b-pql282qb4f] {
+    margin-left: 220px;
+    flex: 1;
+    padding: 24px 32px;
+    min-height: 100vh;
+}
+
+@media (max-width: 768px) {
+    .sidebar[b-pql282qb4f] {
+        width: 100%;
+        position: relative;
+        min-height: auto;
+    }
+
+    main[b-pql282qb4f] {
+        margin-left: 0;
+        padding: 16px;
+    }
+
+    .page[b-pql282qb4f] {
+        flex-direction: column;
+    }
+}

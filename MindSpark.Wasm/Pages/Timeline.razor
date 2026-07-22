@@ -1,0 +1,933 @@
+@page "/timeline"
+@attribute [Authorize]
+@inject Services.ApiService Api
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+
+<PageTitle>Timeline - MindSpark</PageTitle>
+
+<div class="page-header">
+    <h2>Assembly Timeline</h2>
+    @if (IsTeacher)
+    {
+        <button class="btn btn-primary" @onclick="OpenCreateAssembly">+ New Assembly</button>
+    }
+</div>
+
+@if (isLoading)
+{
+    <div class="loading">Loading assemblies...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+    <button class="btn btn-secondary" @onclick="LoadData">Retry</button>
+}
+else if (assemblies.Count == 0)
+{
+    <div class="empty-state">
+        <div class="empty-icon">📅</div>
+        <h3>No Assemblies Yet</h3>
+        <p class="text-muted">Get started by creating your first assembly.</p>
+        @if (IsTeacher)
+        {
+            <button class="btn btn-primary" @onclick="OpenCreateAssembly" style="margin-top:12px;">+ New Assembly</button>
+        }
+    </div>
+}
+else
+{
+    @foreach (var assembly in assemblies.OrderBy(a => a.AssemblyDate.DayNumber).ThenBy(a => a.StartTime))
+    {
+        <div class="assembly-card @(selectedAssemblyId == assembly.Id ? "selected" : "")"
+             @onclick="() => SelectAssembly(assembly.Id)">
+            <div class="assembly-card-header">
+                <div style="flex:1;">
+                    <h3>@assembly.Title</h3>
+                    <div class="assembly-meta">
+                        @assembly.AssemblyDate.ToString("ddd, MMM d yyyy") · @assembly.StartTime
+                        @if (!string.IsNullOrEmpty(assembly.EndTime))
+                        {
+                            <span> - @assembly.EndTime</span>
+                        }
+                        · @(assembly.Slots?.Count ?? 0) slots
+                    </div>
+                    @if (!string.IsNullOrEmpty(assembly.Description))
+                    {
+                        <div class="assembly-meta" style="margin-top:4px;">@assembly.Description</div>
+                    }
+                    <div class="gantt-bar">
+                        @{
+                            var startMin = ParseTime(assembly.StartTime) ?? 480;
+                            var endMin = ParseTime(assembly.EndTime) ?? (startMin + 30);
+                            var totalMin = endMin - startMin;
+                            if (totalMin <= 0) totalMin = 30;
+                        }
+                        <div class="gantt-track">
+                            @if (selectedAssemblyId == assembly.Id && assemblySlots.Count > 0)
+                            {
+                                @foreach (var slot in assemblySlots.OrderBy(s => s.Order))
+                                {
+                                    var width = (double)slot.DurationMinutes / totalMin * 100;
+                                    <div class="gantt-segment slot-type-bg-@slot.SlotType"
+                                         style="width:@(width)%"
+                                         title="@slot.Title (@slot.DurationMinutes min)">
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="gantt-segment gantt-placeholder" style="width:100%"></div>
+                            }
+                        </div>
+                        <div class="gantt-labels">
+                            <span>@assembly.StartTime</span>
+                            <span>@(assembly.EndTime ?? FormatTime(startMin + totalMin))</span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    @if (assembly.IsActive)
+                    {
+                        <span class="badge badge-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge badge-danger">Inactive</span>
+                    }
+                </div>
+            </div>
+
+            @if (IsTeacher)
+            {
+                <div class="assembly-actions">
+                    <button class="btn btn-sm btn-secondary" @onclick:stopPropagation @onclick="() => OpenEditAssembly(assembly)">Edit</button>
+                    <button class="btn btn-sm btn-ghost" @onclick:stopPropagation @onclick="() => OpenSetEndTime(assembly)">Set End Time</button>
+                    <button class="btn btn-sm btn-ghost" @onclick:stopPropagation @onclick="() => OpenAddSlot(assembly.Id)">+ Add Slot</button>
+                    <button class="btn btn-sm btn-danger" @onclick:stopPropagation @onclick="() => OpenConfirmDelete(assembly)">Delete</button>
+                </div>
+            }
+        </div>
+
+        @if (selectedAssemblyId == assembly.Id)
+        {
+            <div class="slots-container">
+                @if (slotsLoading)
+                {
+                    <div class="loading">Loading slots...</div>
+                }
+                else if (!string.IsNullOrEmpty(slotsError))
+                {
+                    <div class="alert alert-error">@slotsError</div>
+                }
+                else if (assemblySlots.Count == 0)
+                {
+                    <div class="empty-state" style="padding:16px;">
+                        <p class="text-muted">No slots in this assembly.</p>
+                        @if (IsTeacher)
+                        {
+                            <button class="btn btn-sm btn-primary" @onclick="() => OpenAddSlot(assembly.Id)" style="margin-top:8px;">+ Add Slot</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="gantt-chart">
+                        <div class="gantt-chart-track">
+                            @foreach (var slot in assemblySlots.OrderBy(s => s.Order))
+                            {
+                                var w = GetSlotWidth(slot);
+                                <div class="gantt-chart-seg slot-type-bg-@slot.SlotType" style="width:@(w)%">
+                                    <span class="gantt-chart-label">@slot.SlotType</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="gantt-chart-labels">
+                            @foreach (var label in GetTimelineLabels())
+                            {
+                                <span>@label</span>
+                            }
+                        </div>
+                    </div>
+                    @foreach (var slot in assemblySlots.OrderBy(s => s.Order))
+                    {
+                        <div class="slot-card">
+                            <div class="slot-header">
+                                <div>
+                                    <div class="slot-type-badge slot-type-@slot.SlotType">@slot.SlotType</div>
+                                    <div class="slot-title" style="margin-top:4px;">@slot.Title</div>
+                                    <div class="slot-meta">
+                                        #@slot.Order · @slot.DurationMinutes min
+                                        @if (!string.IsNullOrEmpty(slot.StartTime))
+                                        {
+                                            <span>· @slot.StartTime</span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(slot.EndTime))
+                                        {
+                                            <span> - @slot.EndTime</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(slot.Description))
+                                    {
+                                        <div class="slot-meta">@slot.Description</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(slot.AutoFillContent))
+                                    {
+                                        <div class="slot-meta text-accent" style="margin-top:4px;">Content: @slot.AutoFillContent</div>
+                                    }
+                                </div>
+                                <div>
+                                    @switch (slot.Status)
+                                    {
+                                        case SlotStatus.Open:
+                                            <span class="badge badge-accent">Open</span>
+                                            break;
+                                        case SlotStatus.Claimed:
+                                            <span class="badge badge-warning">Claimed</span>
+                                            break;
+                                        case SlotStatus.Submitted:
+                                            <span class="badge badge-info">Submitted</span>
+                                            break;
+                                        case SlotStatus.Approved:
+                                            <span class="badge badge-success">Approved</span>
+                                            break;
+                                        case SlotStatus.Rejected:
+                                            <span class="badge badge-danger">Rejected</span>
+                                            break;
+                                        case SlotStatus.AutoFilled:
+                                            <span class="badge badge-info">Auto-Filled</span>
+                                            break;
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="slot-actions">
+                                @if (!IsTeacher && slot.Status == SlotStatus.Open)
+                                {
+                                    <button class="btn btn-sm btn-success" @onclick="() => ClaimSlot(slot.Id)">Claim</button>
+                                }
+                                @if (IsTeacher)
+                                {
+                                    <button class="btn btn-sm btn-secondary" @onclick="() => OpenEditSlot(slot)">Edit</button>
+                                    <button class="btn btn-sm btn-ghost" @onclick="() => AutoFillSlot(slot.Id)">Auto-Fill</button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => DeleteSlot(slot.Id)">Delete</button>
+                                }
+                                @if (slot.ClaimedBy != null)
+                                {
+                                    <span class="slot-meta" style="display:inline-flex;align-items:center;">Claimed by @slot.ClaimedBy.Username</span>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    }
+}
+
+@* Create Assembly Modal *@
+@if (showCreateModal)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>New Assembly</h3>
+                <button class="modal-close" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Title</label>
+                <input class="form-input" type="text" @bind="editTitle" placeholder="Assembly title" />
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input class="form-input" type="text" @bind="editDate" placeholder="YYYY-MM-DD" />
+            </div>
+            <div class="form-row" style="display:flex;gap:12px;">
+                <div class="form-group" style="flex:1;">
+                    <label>Start Time</label>
+                    <input class="form-input" type="text" @bind="editStartTime" placeholder="HH:MM" />
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>End Time</label>
+                    <input class="form-input" type="text" @bind="editEndTime" placeholder="HH:MM (optional)" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Description (optional)</label>
+                <textarea class="form-textarea" @bind="editDescription" placeholder="Brief description"></textarea>
+            </div>
+
+            <div style="margin-top:16px;border-top:1px solid #1e293b;padding-top:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <label style="font-weight:600;font-size:0.9rem;">Slots</label>
+                    <button class="btn btn-sm btn-ghost" @onclick="AddPendingSlot" type="button">+ Add Slot</button>
+                </div>
+                @if (pendingSlots.Count == 0)
+                {
+                    <p class="text-muted" style="font-size:0.82rem;">No slots added yet. Slots will be created after the assembly.</p>
+                }
+                @foreach (var slot in pendingSlots)
+                {
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;padding:8px;background:#0f172a;border-radius:8px;">
+                        <div style="flex:2;">
+                            <select class="form-select" style="padding:4px 8px;font-size:0.82rem;" @bind="slot.Type">
+                                @foreach (var st in Enum.GetValues<SlotType>())
+                                {
+                                    <option value="@st">@st</option>
+                                }
+                            </select>
+                        </div>
+                        <div style="flex:3;">
+                            <input class="form-input" style="padding:4px 8px;font-size:0.82rem;" type="text" @bind="slot.Title" placeholder="Title" />
+                        </div>
+                        <div style="flex:1;">
+                            <input class="form-input" style="padding:4px 8px;font-size:0.82rem;width:60px;" type="number" @bind="slot.Duration" min="1" />
+                        </div>
+                        <button class="btn btn-sm btn-danger" style="padding:2px 8px;font-size:0.82rem;" @onclick="() => RemovePendingSlot(slot)" type="button">✕</button>
+                    </div>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(modalError))
+            {
+                <div class="alert alert-error">@modalError</div>
+            }
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModals">Cancel</button>
+                <button class="btn btn-primary" @onclick="CreateAssembly" disabled="@isSubmitting">
+                    @(isSubmitting ? "Creating..." : "Create")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Edit Assembly Modal *@
+@if (showEditModal)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>Edit Assembly</h3>
+                <button class="modal-close" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Title</label>
+                <input class="form-input" type="text" @bind="editTitle" />
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input class="form-input" type="text" @bind="editDate" placeholder="YYYY-MM-DD" />
+            </div>
+            <div class="form-group">
+                <label>Start Time</label>
+                <input class="form-input" type="text" @bind="editStartTime" placeholder="HH:MM" />
+            </div>
+            <div class="form-group">
+                <label>End Time</label>
+                <input class="form-input" type="text" @bind="editEndTime" placeholder="HH:MM (optional)" />
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea class="form-textarea" @bind="editDescription"></textarea>
+            </div>
+            @if (!string.IsNullOrEmpty(modalError))
+            {
+                <div class="alert alert-error">@modalError</div>
+            }
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModals">Cancel</button>
+                <button class="btn btn-primary" @onclick="UpdateAssembly" disabled="@isSubmitting">
+                    @(isSubmitting ? "Saving..." : "Save")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Add Slot Modal *@
+@if (showSlotModal)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>@(isEditingSlot ? "Edit Slot" : "Add Slot")</h3>
+                <button class="modal-close" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Slot Type</label>
+                <select class="form-select" @bind="slotType">
+                    <option value="WordOfDay">Word of the Day</option>
+                    <option value="Idiom">Idiom</option>
+                    <option value="Thought">Thought</option>
+                    <option value="Announcement">Announcement</option>
+                    <option value="Prayer">Prayer</option>
+                    <option value="Pledge">Pledge</option>
+                    <option value="Advertisement">Advertisement</option>
+                    <option value="Custom">Custom</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Title</label>
+                <input class="form-input" type="text" @bind="slotTitle" placeholder="Slot title" />
+            </div>
+            <div class="form-group">
+                <label>Order (position)</label>
+                <input class="form-input" type="number" @bind="slotOrder" />
+            </div>
+            <div class="form-group">
+                <label>Duration (minutes)</label>
+                <input class="form-input" type="number" @bind="slotDuration" />
+            </div>
+            <div class="form-group">
+                <label>Description (optional)</label>
+                <textarea class="form-textarea" @bind="slotDescription" placeholder="Description"></textarea>
+            </div>
+            @if (!string.IsNullOrEmpty(modalError))
+            {
+                <div class="alert alert-error">@modalError</div>
+            }
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModals">Cancel</button>
+                <button class="btn btn-primary" @onclick="SaveSlot" disabled="@isSubmitting">
+                    @(isSubmitting ? "Saving..." : "Save")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Set End Time Modal *@
+@if (showEndTimeModal)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>Set End Time</h3>
+                <button class="modal-close" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="form-group">
+                <label>End Time (HH:MM)</label>
+                <input class="form-input" type="text" @bind="endTimeValue" placeholder="HH:MM" />
+            </div>
+            @if (!string.IsNullOrEmpty(modalError))
+            {
+                <div class="alert alert-error">@modalError</div>
+            }
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModals">Cancel</button>
+                <button class="btn btn-primary" @onclick="SaveEndTime" disabled="@isSubmitting">
+                    @(isSubmitting ? "Saving..." : "Save")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Delete Confirmation Modal *@
+@if (showDeleteConfirm)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>Confirm Delete</h3>
+                <button class="modal-close" @onclick="CloseModals">✕</button>
+            </div>
+            <p style="margin:12px 0;color:#94a3b8;font-size:0.9rem;">
+                Are you sure you want to delete "@deleteTargetTitle"? This action cannot be undone.
+            </p>
+            @if (!string.IsNullOrEmpty(modalError))
+            {
+                <div class="alert alert-error">@modalError</div>
+            }
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModals">Cancel</button>
+                <button class="btn btn-danger" @onclick="ConfirmDelete" disabled="@isSubmitting">
+                    @(isSubmitting ? "Deleting..." : "Delete")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+    private bool slotsLoading;
+    private string error = "";
+    private string slotsError = "";
+    private bool isSubmitting;
+    private string modalError = "";
+
+    private bool IsTeacher;
+    private int? selectedAssemblyId;
+    private List<Assembly> assemblies = new();
+    private List<AssemblySlot> assemblySlots = new();
+
+    private bool showCreateModal;
+    private bool showEditModal;
+    private bool showSlotModal;
+    private bool showEndTimeModal;
+    private bool showDeleteConfirm;
+    private bool isEditingSlot;
+
+    private string editTitle = "";
+    private string editDate = "";
+    private string editStartTime = "";
+    private string editEndTime = "";
+    private string editDescription = "";
+    private int? editingAssemblyId;
+
+    private string slotType = "WordOfDay";
+    private string slotTitle = "";
+    private int slotOrder = 1;
+    private int slotDuration = 3;
+    private string slotDescription = "";
+    private int? editingSlotId;
+    private int slotAssemblyId;
+
+    private string endTimeValue = "";
+    private int? endTimeAssemblyId;
+
+    private int? deleteTargetId;
+    private bool deleteIsSlot;
+    private string deleteTargetTitle = "";
+
+    private class PendingSlot
+    {
+        public SlotType Type { get; set; } = SlotType.WordOfDay;
+        public string Title { get; set; } = "";
+        public int Duration { get; set; } = 3;
+    }
+    private List<PendingSlot> pendingSlots = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        IsTeacher = auth.User.IsInRole("Teacher") || auth.User.FindFirst("role")?.Value == "Teacher";
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        error = "";
+        try
+        {
+            assemblies = await Api.GetAssembliesAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SelectAssembly(int id)
+    {
+        if (selectedAssemblyId == id)
+        {
+            selectedAssemblyId = null;
+            return;
+        }
+        selectedAssemblyId = id;
+        slotsLoading = true;
+        slotsError = "";
+        assemblySlots = new();
+        try
+        {
+            assemblySlots = await Api.GetSlotsAsync(id);
+        }
+        catch (Exception ex)
+        {
+            slotsError = ex.Message;
+        }
+        finally
+        {
+            slotsLoading = false;
+        }
+    }
+
+    private void OpenCreateAssembly()
+    {
+        editTitle = "";
+        editDate = DateTime.Now.ToString("yyyy-MM-dd");
+        editStartTime = "08:00";
+        editEndTime = "08:30";
+        editDescription = "";
+        modalError = "";
+        pendingSlots = new();
+        showCreateModal = true;
+    }
+
+    private async Task CreateAssembly()
+    {
+        if (string.IsNullOrWhiteSpace(editTitle))
+        {
+            modalError = "Title is required.";
+            return;
+        }
+        isSubmitting = true;
+        modalError = "";
+        try
+        {
+            var asm = new Assembly
+            {
+                Title = editTitle,
+                AssemblyDate = DateOnly.Parse(editDate),
+                StartTime = editStartTime,
+                EndTime = string.IsNullOrWhiteSpace(editEndTime) ? null : editEndTime,
+                Description = editDescription,
+                IsActive = true
+            };
+            var created = await Api.CreateAssemblyAsync(asm);
+            foreach (var ps in pendingSlots)
+            {
+                if (string.IsNullOrWhiteSpace(ps.Title)) continue;
+                var slot = new AssemblySlot
+                {
+                    AssemblyId = created.Id,
+                    SlotType = ps.Type,
+                    Title = ps.Title,
+                    DurationMinutes = ps.Duration,
+                    Order = pendingSlots.IndexOf(ps) + 1
+                };
+                await Api.CreateSlotAsync(slot);
+            }
+            showCreateModal = false;
+            pendingSlots = new();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            modalError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void AddPendingSlot()
+    {
+        pendingSlots.Add(new PendingSlot
+        {
+            Type = SlotType.WordOfDay,
+            Title = "",
+            Duration = 3
+        });
+    }
+
+    private void RemovePendingSlot(PendingSlot slot)
+    {
+        pendingSlots.Remove(slot);
+    }
+
+    private void OpenEditAssembly(Assembly assembly)
+    {
+        editingAssemblyId = assembly.Id;
+        editTitle = assembly.Title;
+        editDate = assembly.AssemblyDate.ToString("yyyy-MM-dd");
+        editStartTime = assembly.StartTime;
+        editEndTime = assembly.EndTime ?? "";
+        editDescription = assembly.Description ?? "";
+        modalError = "";
+        showEditModal = true;
+    }
+
+    private async Task UpdateAssembly()
+    {
+        if (string.IsNullOrWhiteSpace(editTitle) || editingAssemblyId == null)
+        {
+            modalError = "Title is required.";
+            return;
+        }
+        isSubmitting = true;
+        modalError = "";
+        try
+        {
+            var asm = new Assembly
+            {
+                Id = editingAssemblyId.Value,
+                Title = editTitle,
+                AssemblyDate = DateOnly.Parse(editDate),
+                StartTime = editStartTime,
+                EndTime = string.IsNullOrWhiteSpace(editEndTime) ? null : editEndTime,
+                Description = editDescription,
+                IsActive = true
+            };
+            await Api.UpdateAssemblyAsync(asm);
+            showEditModal = false;
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            modalError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void OpenAddSlot(int assemblyId)
+    {
+        slotAssemblyId = assemblyId;
+        slotType = "WordOfDay";
+        slotTitle = "";
+        slotOrder = 1;
+        slotDuration = 3;
+        slotDescription = "";
+        editingSlotId = null;
+        isEditingSlot = false;
+        modalError = "";
+        showSlotModal = true;
+    }
+
+    private void OpenEditSlot(AssemblySlot slot)
+    {
+        slotAssemblyId = slot.AssemblyId;
+        slotType = slot.SlotType.ToString();
+        slotTitle = slot.Title;
+        slotOrder = slot.Order;
+        slotDuration = slot.DurationMinutes;
+        slotDescription = slot.Description ?? "";
+        editingSlotId = slot.Id;
+        isEditingSlot = true;
+        modalError = "";
+        showSlotModal = true;
+    }
+
+    private async Task SaveSlot()
+    {
+        if (string.IsNullOrWhiteSpace(slotTitle))
+        {
+            modalError = "Title is required.";
+            return;
+        }
+        isSubmitting = true;
+        modalError = "";
+        try
+        {
+            var slot = new AssemblySlot
+            {
+                AssemblyId = slotAssemblyId,
+                SlotType = Enum.Parse<SlotType>(slotType),
+                Title = slotTitle,
+                Order = slotOrder,
+                DurationMinutes = slotDuration,
+                Description = slotDescription
+            };
+
+            if (editingSlotId.HasValue)
+            {
+                slot.Id = editingSlotId.Value;
+                await Api.UpdateSlotAsync(slot);
+            }
+            else
+            {
+                await Api.CreateSlotAsync(slot);
+            }
+
+            showSlotModal = false;
+            if (selectedAssemblyId.HasValue && selectedAssemblyId.Value == slotAssemblyId)
+            {
+                assemblySlots = await Api.GetSlotsAsync(slotAssemblyId);
+            }
+        }
+        catch (Exception ex)
+        {
+            modalError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task DeleteSlot(int id)
+    {
+        try
+        {
+            await Api.DeleteSlotAsync(id);
+            if (selectedAssemblyId.HasValue)
+            {
+                assemblySlots = await Api.GetSlotsAsync(selectedAssemblyId.Value);
+            }
+        }
+        catch (Exception ex)
+        {
+            slotsError = ex.Message;
+        }
+    }
+
+    private async Task ClaimSlot(int slotId)
+    {
+        try
+        {
+            await Api.ClaimSlotAsync(slotId);
+            if (selectedAssemblyId.HasValue)
+            {
+                assemblySlots = await Api.GetSlotsAsync(selectedAssemblyId.Value);
+            }
+        }
+        catch (Exception ex)
+        {
+            slotsError = ex.Message;
+        }
+    }
+
+    private async Task AutoFillSlot(int slotId)
+    {
+        try
+        {
+            await Api.AutoFillSlotAsync(slotId);
+            if (selectedAssemblyId.HasValue)
+            {
+                assemblySlots = await Api.GetSlotsAsync(selectedAssemblyId.Value);
+            }
+        }
+        catch (Exception ex)
+        {
+            slotsError = ex.Message;
+        }
+    }
+
+    private void OpenSetEndTime(Assembly assembly)
+    {
+        endTimeAssemblyId = assembly.Id;
+        endTimeValue = assembly.EndTime ?? "09:00";
+        modalError = "";
+        showEndTimeModal = true;
+    }
+
+    private async Task SaveEndTime()
+    {
+        if (endTimeAssemblyId == null)
+        {
+            modalError = "Invalid assembly.";
+            return;
+        }
+        isSubmitting = true;
+        modalError = "";
+        try
+        {
+            var asm = assemblies.First(a => a.Id == endTimeAssemblyId.Value);
+            asm.EndTime = endTimeValue;
+            await Api.UpdateAssemblyAsync(asm);
+            showEndTimeModal = false;
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            modalError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void OpenConfirmDelete(Assembly assembly)
+    {
+        deleteTargetId = assembly.Id;
+        deleteIsSlot = false;
+        deleteTargetTitle = assembly.Title;
+        modalError = "";
+        showDeleteConfirm = true;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (deleteTargetId == null) return;
+        isSubmitting = true;
+        modalError = "";
+        try
+        {
+            if (deleteIsSlot)
+            {
+                await Api.DeleteSlotAsync(deleteTargetId.Value);
+                if (selectedAssemblyId.HasValue)
+                    assemblySlots = await Api.GetSlotsAsync(selectedAssemblyId.Value);
+            }
+            else
+            {
+                await Api.DeleteAssemblyAsync(deleteTargetId.Value);
+                if (selectedAssemblyId == deleteTargetId)
+                {
+                    selectedAssemblyId = null;
+                    assemblySlots = new();
+                }
+                await LoadData();
+            }
+            showDeleteConfirm = false;
+        }
+        catch (Exception ex)
+        {
+            modalError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private double GetSlotWidth(AssemblySlot slot)
+    {
+        if (selectedAssemblyId == null) return 0;
+        var asm = assemblies.FirstOrDefault(a => a.Id == selectedAssemblyId.Value);
+        if (asm == null) return 0;
+        var start = ParseTime(asm.StartTime) ?? 480;
+        var end = ParseTime(asm.EndTime) ?? (start + 30);
+        var total = end - start;
+        if (total <= 0) total = 30;
+        return (double)slot.DurationMinutes / total * 100;
+    }
+
+    private List<string> GetTimelineLabels()
+    {
+        var labels = new List<string>();
+        if (selectedAssemblyId == null) return labels;
+        var asm = assemblies.FirstOrDefault(a => a.Id == selectedAssemblyId.Value);
+        if (asm == null) return labels;
+        var start = ParseTime(asm.StartTime) ?? 480;
+        var end = ParseTime(asm.EndTime) ?? (start + 30);
+        labels.Add(FormatTime(start));
+        var ordered = assemblySlots.OrderBy(s => s.Order);
+        var cum = start;
+        foreach (var slot in ordered)
+        {
+            cum += slot.DurationMinutes;
+            labels.Add(FormatTime(cum));
+        }
+        return labels;
+    }
+
+    private void CloseModals()
+    {
+        showCreateModal = false;
+        showEditModal = false;
+        showSlotModal = false;
+        showEndTimeModal = false;
+        showDeleteConfirm = false;
+        modalError = "";
+        pendingSlots = new();
+    }
+
+    private static int? ParseTime(string? time)
+    {
+        if (string.IsNullOrEmpty(time)) return null;
+        var parts = time.Split(':');
+        if (parts.Length == 2 && int.TryParse(parts[0], out var h) && int.TryParse(parts[1], out var m))
+            return h * 60 + m;
+        return null;
+    }
+
+    private static string FormatTime(int totalMinutes)
+    {
+        totalMinutes = ((totalMinutes % 1440) + 1440) % 1440;
+        return $"{totalMinutes / 60:D2}:{totalMinutes % 60:D2}";
+    }
+}

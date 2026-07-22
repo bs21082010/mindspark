@@ -1,0 +1,56 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.vs/
+*.DotSettings
+packages/
+*.nupkg
+
+# Node
+node_modules/
+dist/
+.next/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+*.local
+
+# Logs
+*.log
+server_err.txt
+server_out.txt
+
+# Database
+*.db
+*.sqlite
+
+# Build output (except what's needed for Vercel)
+bin/
+obj/
+MindSpark.Wasm/publish/
+!MindSpark.Wasm/publish/wwwroot/

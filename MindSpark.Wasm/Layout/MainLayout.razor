@@ -1,0 +1,93 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthState
+@inject Services.ApiService Api
+
+<AuthorizeView>
+    <Authorized>
+        <div class="page">
+            <div class="sidebar">
+                <div class="sidebar-brand">
+                    <span>✦</span> MindSpark
+                </div>
+                <nav class="sidebar-nav">
+                    <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+                        <span class="nav-icon">📊</span> Dashboard
+                    </NavLink>
+                    <NavLink class="nav-item" href="timeline">
+                        <span class="nav-icon">📅</span> Timeline
+                    </NavLink>
+                    <NavLink class="nav-item" href="submissions">
+                        <span class="nav-icon">📝</span> Submissions
+                    </NavLink>
+                    <NavLink class="nav-item" href="library">
+                        <span class="nav-icon">📚</span> Library
+                    </NavLink>
+                    <NavLink class="nav-item" href="dictionary">
+                        <span class="nav-icon">📖</span> Dictionary
+                    </NavLink>
+                    <NavLink class="nav-item" href="badges">
+                        <span class="nav-icon">🏆</span> Badges
+                    </NavLink>
+                </nav>
+                <div class="sidebar-user">
+                    <div class="user-info">
+                        <div class="user-name">@context.User.Identity?.Name</div>
+                        <div class="user-role">@GetRole(context.User)</div>
+                    </div>
+                    <button class="logout-btn" @onclick="Logout">Sign Out</button>
+                </div>
+            </div>
+            <main>
+                @Body
+            </main>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="login-page">
+            <div class="login-card">
+                <h2>✦ MindSpark</h2>
+                <p class="text-muted" style="text-align:center;margin-bottom:16px;">School Assembly Planner</p>
+                @Body
+            </div>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    protected override void OnInitialized()
+    {
+        AuthState.AuthenticationStateChanged += OnAuthStateChanged;
+    }
+
+    private void OnAuthStateChanged(Task<AuthenticationState> task)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private string GetRole(ClaimsPrincipal user)
+    {
+        var role = user.FindFirst("role")?.Value ?? "";
+        return role switch
+        {
+            "Teacher" => "Teacher",
+            "Admin" => "Admin",
+            _ => "Student"
+        };
+    }
+
+    private async Task Logout()
+    {
+        await Api.RemoveTokenAsync();
+        if (AuthState is Services.AuthStateProvider provider)
+            provider.NotifyUserLogout();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        AuthState.AuthenticationStateChanged -= OnAuthStateChanged;
+    }
+}
